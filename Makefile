@@ -9,6 +9,7 @@ CFLAGS ?= -std=c11 -O3 -Wall -Wextra -Wpedantic -fPIC -Iinclude
 PLBASE ?= $(shell $(SWIPL) --dump-runtime-variables | grep PLBASE | cut -d'"' -f2)
 PLLIBDIR ?= $(shell $(SWIPL) --dump-runtime-variables | grep PLLIBDIR | cut -d'"' -f2)
 PLINCDIR ?= $(PLBASE)/include
+PLLIB ?= $(shell $(SWIPL) --dump-runtime-variables | grep '^PLLIB=' | cut -d'"' -f2)
 
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
