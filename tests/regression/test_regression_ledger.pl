@@ -33,7 +33,7 @@ run_regression_tests :-
  * Resolution: Used PL_new_term_ref and PL_unify with PL_cons_functor_v.
  */
 test(bug_001_c_ffi_span_unification) :-
-    use_foreign_library('lib/libargus_ffi.dylib'),
+    use_foreign_library('lib/libargus_ffi'),
     Json = '{"trace_id":"reg_t1","span_id":"reg_s1","parent_id":"reg_p0","service_name":"auth","name":"login","start_time_us":1000,"end_time_us":2500,"status_code":1}',
     argus_c_parse_span(Json, Span),
     Span = span(reg_t1, reg_s1, reg_p0, auth, login, 1000, 2500, 1),
