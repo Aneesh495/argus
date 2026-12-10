@@ -25,7 +25,7 @@ BUILD_DIR := build
 SRC_DIR := src/ffi
 FFI_LIB := $(LIB_DIR)/libargus_ffi.$(SO_EXT)
 
-.PHONY: all clean test test-unit test-integration test-style test-python bench help
+.PHONY: all clean test test-unit test-integration test-style test-python test-c test-regression bench help
 
 all: $(FFI_LIB)
 
@@ -50,8 +50,8 @@ test-style:
 test-c: $(BUILD_DIR)/test_ffi
 	./$(BUILD_DIR)/test_ffi
 
-$(BUILD_DIR)/test_ffi: $(SRC_DIR)/argus_ffi.c tests/unit/test_ffi.c | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -I$(PLINCDIR) $^ -L$(PLLIBDIR) $(PLLIB) -o $@
+$(BUILD_DIR)/test_ffi: $(SRC_DIR)/argus_ffi.c tests/unit/test_ffi.c include/argus/argus_ffi.h | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -I$(PLINCDIR) $(filter %.c,$^) -L$(PLLIBDIR) $(PLLIB) -o $@
 
 test-unit: all
 	$(SWIPL) -g "consult('tests/unit/run_unit_tests.pl'), run_all_unit_tests, halt." -t "halt(1)"
