@@ -1,11 +1,13 @@
 """Terminal ASCII causal dependency DAG and service topology renderer."""
 
 import json
-from typing import Dict, List, Any
+from typing import Optional, Tuple
+
+SpanKey = Tuple[Optional[str], Optional[str]]
 
 def render_ascii_dag(trace_json_path: str) -> str:
     """Renders hierarchical ASCII tree of spans in the trace."""
-    with open(trace_json_path, "r") as f:
+    with open(trace_json_path, "r", encoding="utf-8") as f:
         doc = json.load(f)
 
     spans_by_id = {}
@@ -20,6 +22,7 @@ def render_ascii_dag(trace_json_path: str) -> str:
                     svc = attr.get("value", {}).get("stringValue", "unknown")
             for ss in rs.get("scopeSpans", []):
                 for s in ss.get("spans", []):
+                    trace_id = s.get("traceId")
                     s_id = s.get("spanId")
                     p_id = s.get("parentSpanId", "")
                     start = int(s.get("startTimeUnixNano", 0)) // 1000
@@ -28,14 +31,13 @@ def render_ascii_dag(trace_json_path: str) -> str:
                     is_err = s.get("status", {}).get("code") in [2, "STATUS_CODE_ERROR"]
 
                     rec = {
-                        "id": s_id,
-                        "parent": p_id,
+                        "parent": (trace_id, p_id) if p_id else None,
                         "service": svc,
                         "name": s.get("name", "span"),
                         "duration_ms": dur_ms,
                         "error": is_err
                     }
-                    spans_by_id[s_id] = rec
+                    spans_by_id[(trace_id, s_id)] = rec
 
         for s_id, rec in spans_by_id.items():
             p_id = rec["parent"]
@@ -47,7 +49,7 @@ def render_ascii_dag(trace_json_path: str) -> str:
     lines = []
     lines.append("=== ARGUS CAUSAL TOPOLOGY TREE ===")
     
-    def print_node(node_id: str, prefix: str = "", is_last: bool = True):
+    def print_node(node_id: SpanKey, prefix: str = "", is_last: bool = True):
         rec = spans_by_id[node_id]
         connector = "`-- " if is_last else "|-- "
         err_str = " [FAILED]" if rec["error"] else ""
