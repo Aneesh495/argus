@@ -54,5 +54,22 @@ class TopologyCliTest(unittest.TestCase):
         ])
 
 
+    def test_bench_and_zoo_propagate_the_runner_exit(self):
+        with TemporaryDirectory() as tmp:
+            runner = Path(tmp) / "swipl"
+            runner.write_text('#!/bin/sh\nexit "$ARGUS_TEST_STATUS"\n', encoding="utf-8")
+            runner.chmod(0o755)
+            for command in ("bench", "zoo"):
+                for status in ("0", "7"):
+                    with self.subTest(command=command, status=status):
+                        result = subprocess.run(
+                            [sys.executable, "-m", "argus.cli", command],
+                            env={**os.environ, "PATH": tmp, "ARGUS_TEST_STATUS": status,
+                                 "PYTHONPATH": str(ROOT / "python")},
+                            cwd=tmp, capture_output=True, text=True, timeout=10,
+                        )
+                        self.assertEqual(result.returncode, int(status), result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
