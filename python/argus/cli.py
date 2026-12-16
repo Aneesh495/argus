@@ -3,6 +3,7 @@
 import sys
 import os
 import argparse
+import subprocess
 from argus.client import ArgusClient
 from argus.flamegraph import render_flamegraph
 from argus.graph_view import render_ascii_dag
@@ -33,17 +34,19 @@ def cmd_flamegraph(args):
 def cmd_topology(args):
     print(render_ascii_dag(args.trace_file))
 
-def cmd_bench(args):
-    import subprocess
+def run_prolog(goal):
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    cmd = ["swipl", "-g", "consult('prolog/bench/runner.pl'), run_benchmarks, halt.", "-t", "halt(1)"]
-    subprocess.run(cmd, cwd=repo_root)
+    result = subprocess.run(["swipl", "-g", goal, "-t", "halt(1)"], cwd=repo_root)
+    return result.returncode if result.returncode >= 0 else 128 - result.returncode
+
+
+def cmd_bench(args):
+    return run_prolog("consult('prolog/bench/runner.pl'), run_benchmarks, halt.")
+
 
 def cmd_zoo(args):
-    import subprocess
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    cmd = ["swipl", "-g", "consult('tests/integration/test_end_to_end_zoo.pl'), run_zoo_integration_tests, halt.", "-t", "halt(1)"]
-    subprocess.run(cmd, cwd=repo_root)
+    return run_prolog("consult('tests/integration/test_end_to_end_zoo.pl'), run_zoo_integration_tests, halt.")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Argus: Distributed Trace Abductive Reasoning Engine")
@@ -75,7 +78,7 @@ def main():
     p_zoo.set_defaults(func=cmd_zoo)
 
     args = parser.parse_args()
-    args.func(args)
+    return args.func(args)
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
