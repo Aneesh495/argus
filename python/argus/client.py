@@ -5,12 +5,21 @@ import json
 import subprocess
 from typing import Dict, Any, Optional, List
 
+def find_repo_root() -> str:
+    """Locate an Argus engine checkout, not the installed wheel's parent."""
+    root = os.path.abspath(os.environ.get("ARGUS_REPO_ROOT",
+        os.path.join(os.path.dirname(__file__), "..", "..")))
+    if not os.path.isfile(os.path.join(root, "prolog", "argus.pl")):
+        raise RuntimeError("Set ARGUS_REPO_ROOT to an Argus checkout with prolog/argus.pl")
+    return root
+
+
 class ArgusClient:
     """Client for running diagnostic queries against the Argus SWI-Prolog engine."""
 
     def __init__(self, prolog_bin: str = "swipl"):
         self.prolog_bin = prolog_bin
-        self.repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        self.repo_root = find_repo_root()
 
     def diagnose_trace(self, trace_path: str, metrics_path: Optional[str] = None, logs_path: Optional[str] = None) -> Dict[str, Any]:
         """Diagnoses a distributed trace file by running the Argus Prolog engine."""

@@ -1,10 +1,9 @@
 """Argus Interactive Terminal CLI driver."""
 
 import sys
-import os
 import argparse
 import subprocess
-from argus.client import ArgusClient
+from argus.client import ArgusClient, find_repo_root
 from argus.flamegraph import render_flamegraph
 from argus.graph_view import render_ascii_dag
 
@@ -35,7 +34,7 @@ def cmd_topology(args):
     print(render_ascii_dag(args.trace_file))
 
 def run_prolog(goal):
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    repo_root = find_repo_root()
     result = subprocess.run(["swipl", "-g", goal, "-t", "halt(1)"], cwd=repo_root)
     return result.returncode if result.returncode >= 0 else 128 - result.returncode
 
@@ -78,7 +77,10 @@ def main():
     p_zoo.set_defaults(func=cmd_zoo)
 
     args = parser.parse_args()
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (RuntimeError, FileNotFoundError) as exc:
+        parser.exit(1, f"argus: {exc}\n")
 
 if __name__ == "__main__":
     sys.exit(main())
