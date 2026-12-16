@@ -304,6 +304,8 @@ python3 python/argus/cli.py remediate retry_storm --service inventory_db --out .
 
 ## Python SDK
 
+Install the Python client and CLI with `python -m pip install ./python`. For the installed native-engine commands or SDK, set `ARGUS_REPO_ROOT` to the built checkout; see the [SDK setup](python/README.md).
+
 Argus can be embedded into custom Python automated pipelines:
 
 ```python

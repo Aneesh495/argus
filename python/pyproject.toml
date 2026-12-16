@@ -15,14 +15,11 @@ classifiers = [
     "Topic :: System :: Distributed Computing",
     "Topic :: System :: Monitoring"
 ]
-dependencies = [
-    "click>=8.0",
-    "rich>=12.0",
-    "tabulate>=0.9"
-]
+requires-python = ">=3.10"
 
 [project.scripts]
 argus = "argus.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["python"]
+where = ["."]
+include = ["argus*"]
