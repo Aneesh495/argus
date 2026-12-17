@@ -1,10 +1,6 @@
 """Terminal ASCII causal dependency DAG and service topology renderer."""
 
 import json
-from typing import Optional, Tuple
-
-SpanKey = Tuple[Optional[str], Optional[str]]
-
 def render_ascii_dag(trace_json_path: str) -> str:
     """Renders hierarchical ASCII tree of spans in the trace."""
     with open(trace_json_path, "r", encoding="utf-8") as f:
@@ -49,20 +45,28 @@ def render_ascii_dag(trace_json_path: str) -> str:
     lines = []
     lines.append("=== ARGUS CAUSAL TOPOLOGY TREE ===")
     
-    def print_node(node_id: SpanKey, prefix: str = "", is_last: bool = True):
-        rec = spans_by_id[node_id]
-        connector = "`-- " if is_last else "|-- "
-        err_str = " [FAILED]" if rec["error"] else ""
-        lines.append(f"{prefix}{connector}[{rec['service']}] {rec['name']} ({rec['duration_ms']:.2f} ms){err_str}")
-        
-        child_ids = children_map.get(node_id, [])
-        for i, cid in enumerate(child_ids):
-            child_is_last = (i == len(child_ids) - 1)
-            child_prefix = prefix + ("    " if is_last else "|   ")
-            print_node(cid, child_prefix, child_is_last)
+    def with_last(children):
+        for index, child in enumerate(children, start=1):
+            yield child, index == len(children)
 
-    for r in roots:
-        print_node(r, "", True)
+    for root in roots:
+        # Use iterator frames instead of Python call frames for deep traces.
+        stack = [(iter(((root, True),)), "")]
+        while stack:
+            siblings, prefix = stack[-1]
+            entry = next(siblings, None)
+            if entry is None:
+                stack.pop()
+                continue
+            node_id, is_last = entry
+            rec = spans_by_id[node_id]
+            connector = "`-- " if is_last else "|-- "
+            err_str = " [FAILED]" if rec["error"] else ""
+            lines.append(f"{prefix}{connector}[{rec['service']}] {rec['name']} ({rec['duration_ms']:.2f} ms){err_str}")
+            children = children_map.get(node_id, [])
+            if children:
+                stack.append((iter(with_last(children)),
+                              prefix + ("    " if is_last else "|   ")))
 
     lines.append("==================================")
     return "\n".join(lines)
