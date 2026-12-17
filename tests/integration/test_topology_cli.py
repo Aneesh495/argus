@@ -54,6 +54,30 @@ class TopologyCliTest(unittest.TestCase):
         ])
 
 
+    def test_deep_trace_renders_without_python_recursion_limit(self):
+        spans = [
+            {"traceId": "11" * 16, "spanId": f"{i:016x}",
+             "parentSpanId": f"{i - 1:016x}" if i > 1 else "",
+             "name": f"span-{i}"}
+            for i in range(1, 1051)
+        ]
+        with TemporaryDirectory() as tmp:
+            trace = Path(tmp) / "deep.json"
+            trace.write_text(json.dumps({"resourceSpans": [
+                {"scopeSpans": [{"spans": spans}]},
+            ]}), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "argus.cli", "topology", str(trace)],
+                env={**os.environ, "PYTHONPATH": str(ROOT / "python")},
+                cwd=tmp, capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), 1052)
+        self.assertEqual(lines[1], "`-- [unknown] span-1 (0.00 ms)")
+        self.assertEqual(lines[-2], "    " * 1049 + "`-- [unknown] span-1050 (0.00 ms)")
+
+
     def test_bench_and_zoo_propagate_the_runner_exit(self):
         with TemporaryDirectory() as tmp:
             runner = Path(tmp) / "swipl"
