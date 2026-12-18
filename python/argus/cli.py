@@ -23,9 +23,10 @@ def cmd_diagnose(args):
         print(f"Synthesized Remediation:  {res['remediation_actions']}")
         print("=" * 50)
     else:
-        print(f"Diagnosis error: {res.get('message')}")
+        print(f"Diagnosis error: {res.get('message')}", file=sys.stderr)
         if "raw_output" in res:
-            print(res["raw_output"])
+            print(res["raw_output"], file=sys.stderr)
+        return 1
 
 def cmd_flamegraph(args):
     print(render_flamegraph(args.trace_file))

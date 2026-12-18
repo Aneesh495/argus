@@ -94,6 +94,23 @@ class TopologyCliTest(unittest.TestCase):
                         )
                         self.assertEqual(result.returncode, int(status), result.stderr)
 
+    def test_diagnose_without_an_explanation_fails_the_cli(self):
+        with TemporaryDirectory() as tmp:
+            runner = Path(tmp) / "swipl"
+            trace = Path(tmp) / "trace.json"
+            trace.write_text("{}")
+            runner.write_text("#!/bin/sh\nprintf '%s\\n' 'engine produced no result'\n")
+            runner.chmod(0o755)
+            result = subprocess.run(
+                [sys.executable, "-m", "argus.cli", "diagnose", str(trace)],
+                cwd=tmp, env={**os.environ, "PATH": tmp, "ARGUS_REPO_ROOT": str(ROOT),
+                              "PYTHONPATH": str(ROOT / "python")},
+                capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("No diagnostic explanation", result.stderr)
+        self.assertIn("engine produced no result", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
