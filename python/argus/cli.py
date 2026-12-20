@@ -2,6 +2,7 @@
 
 import sys
 import argparse
+import json
 import subprocess
 from argus.client import ArgusClient, find_repo_root
 from argus.flamegraph import render_flamegraph
@@ -80,6 +81,8 @@ def main():
     args = parser.parse_args()
     try:
         return args.func(args)
+    except json.JSONDecodeError as exc:
+        parser.exit(1, f"argus: invalid trace JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}\n")
     except (RuntimeError, FileNotFoundError) as exc:
         parser.exit(1, f"argus: {exc}\n")
 

@@ -12,6 +12,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class TopologyCliTest(unittest.TestCase):
+    def test_invalid_json_has_a_cli_diagnostic_instead_of_a_traceback(self):
+        for command in ("topology", "flamegraph"):
+            with self.subTest(command=command), TemporaryDirectory() as tmp:
+                trace = Path(tmp) / "partial.json"
+                trace.write_text('{"resourceSpans":', encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, "-m", "argus.cli", command, str(trace)],
+                    env={**os.environ, "PYTHONPATH": str(ROOT / "python")},
+                    cwd=tmp, capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("argus: invalid trace JSON at line 1", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(result.stdout, "")
+
     def test_spans_are_scoped_to_their_trace(self):
         def span(trace, span_id, parent, name):
             return {
