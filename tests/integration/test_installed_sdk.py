@@ -1,5 +1,6 @@
 """Build the SDK wheel and exercise its console command off-tree."""
 
+import json
 import os
 import shutil
 from pathlib import Path
@@ -48,6 +49,15 @@ class InstalledSdkTest(unittest.TestCase):
             result = run(cli, "flamegraph", trace)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("No spans found", result.stdout)
+            trace.write_text(json.dumps({"data": [{
+                "processes": {"p1": {"serviceName": "installed-jaeger"}},
+                "spans": [{"spanID": "1", "operationName": "sample", "processID": "p1",
+                           "startTime": 1000, "duration": 2000}],
+            }]}), encoding="utf-8")
+            result = run(cli, "flamegraph", trace)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("installed-jaeger", result.stdout)
+            self.assertIn("Trace Duration: 2.00 ms | Span Count: 1", result.stdout)
             result = run(cli, "bench")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("ARGUS_REPO_ROOT", result.stderr)

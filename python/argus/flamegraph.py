@@ -13,7 +13,7 @@ COLOR_BOLD = "\033[1m"
 
 def render_flamegraph(trace_json_path: str, max_width: int = 80) -> str:
     """Reads OTLP or Jaeger trace JSON and renders an ASCII/ANSI execution flamegraph."""
-    with open(trace_json_path, "r") as f:
+    with open(trace_json_path, "r", encoding="utf-8") as f:
         doc = json.load(f)
 
     spans = []
@@ -38,6 +38,27 @@ def render_flamegraph(trace_json_path: str, max_width: int = 80) -> str:
                         "dur": max(1, end - start),
                         "error": is_err
                     })
+
+    elif "data" in doc or "spans" in doc:
+        # Jaeger v1 uses microseconds already. Process IDs are local to
+        # each trace export, so resolve service names in that trace's map.
+        traces = doc["data"] if isinstance(doc.get("data"), list) else [doc]
+        for trace in traces:
+            processes = trace.get("processes", {})
+            for s in trace.get("spans", []):
+                start = int(s.get("startTime", 0))
+                duration = int(s.get("duration", 0))
+                is_err = any(tag.get("key") == "error" and tag.get("value") in (True, 1)
+                             for tag in s.get("tags", []))
+                spans.append({
+                    "id": s.get("spanID"),
+                    "service": processes.get(s.get("processID"), {}).get("serviceName", "unknown"),
+                    "name": s.get("operationName", "span"),
+                    "start": start,
+                    "end": start + duration,
+                    "dur": max(1, duration),
+                    "error": is_err,
+                })
 
     if not spans:
         return "No spans found in trace file."
