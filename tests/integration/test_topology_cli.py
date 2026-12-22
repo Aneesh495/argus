@@ -27,6 +27,38 @@ class TopologyCliTest(unittest.TestCase):
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(result.stdout, "")
 
+    def test_flamegraph_renders_jaeger_export_with_processes_and_microseconds(self):
+        def span(name, start, duration, error=False):
+            return {"spanID": name, "operationName": name, "startTime": start,
+                    "duration": duration, "processID": "p1",
+                    "tags": [{"key": "error", "type": "bool", "value": error}]}
+
+        alpha = {"processes": {"p1": {"serviceName": "alpha"}},
+                 "spans": [span("first", 1000, 2000)]}
+        beta = {"processes": {"p1": {"serviceName": "beta"}},
+                "spans": [span("second", 2000, 3000, True)]}
+        with TemporaryDirectory() as tmp:
+            trace = Path(tmp) / "jaeger.json"
+            for payload in ({"data": [alpha, beta]}, beta):
+                with self.subTest(wrapped="data" in payload):
+                    trace.write_text(json.dumps(payload), encoding="utf-8")
+                    result = subprocess.run(
+                        [sys.executable, "-m", "argus.cli", "flamegraph", str(trace)],
+                        env={**os.environ, "PYTHONPATH": str(ROOT / "python")},
+                        cwd=tmp, capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("beta", result.stdout)
+                    self.assertIn("second", result.stdout)
+                    self.assertIn("[ERR]", result.stdout)
+                    self.assertIn("3.00ms", result.stdout)
+                    if "data" in payload:
+                        self.assertIn("alpha", result.stdout)
+                        self.assertIn("first", result.stdout)
+                        self.assertIn("Trace Duration: 4.00 ms | Span Count: 2", result.stdout)
+                    else:
+                        self.assertIn("Trace Duration: 3.00 ms | Span Count: 1", result.stdout)
+
     def test_spans_are_scoped_to_their_trace(self):
         def span(trace, span_id, parent, name):
             return {
