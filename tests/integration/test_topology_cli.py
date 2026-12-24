@@ -158,6 +158,32 @@ class TopologyCliTest(unittest.TestCase):
         self.assertIn("No diagnostic explanation", result.stderr)
         self.assertIn("engine produced no result", result.stderr)
 
+    def test_invalid_span_graph_never_silently_omits_components(self):
+        def span(id, parent):
+            return {"traceId": "11" * 16, "spanId": id,
+                    "parentSpanId": parent, "name": id}
+        cases = [
+            ([span("a", "a")], "cycle"),
+            ([span("root", ""), span("a", "b"), span("b", "a")], "cycle"),
+            ([span("a", ""), span("a", "")], "duplicate"),
+        ]
+        with TemporaryDirectory() as tmp:
+            trace = Path(tmp) / "invalid.json"
+            for spans, diagnostic in cases:
+                with self.subTest(diagnostic=diagnostic, spans=spans):
+                    trace.write_text(json.dumps({"resourceSpans": [
+                        {"scopeSpans": [{"spans": spans}]}
+                    ]}))
+                    result = subprocess.run(
+                        [sys.executable, "-m", "argus.cli", "topology", str(trace)],
+                        env={**os.environ, "PYTHONPATH": str(ROOT / "python")},
+                        cwd=tmp, capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()

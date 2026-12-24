@@ -33,7 +33,10 @@ def render_ascii_dag(trace_json_path: str) -> str:
                         "duration_ms": dur_ms,
                         "error": is_err
                     }
-                    spans_by_id[(trace_id, s_id)] = rec
+                    key = (trace_id, s_id)
+                    if key in spans_by_id:
+                        raise RuntimeError("duplicate span identity in trace topology")
+                    spans_by_id[key] = rec
 
         for s_id, rec in spans_by_id.items():
             p_id = rec["parent"]
@@ -49,6 +52,7 @@ def render_ascii_dag(trace_json_path: str) -> str:
         for index, child in enumerate(children, start=1):
             yield child, index == len(children)
 
+    visited = set()
     for root in roots:
         # Use iterator frames instead of Python call frames for deep traces.
         stack = [(iter(((root, True),)), "")]
@@ -59,6 +63,9 @@ def render_ascii_dag(trace_json_path: str) -> str:
                 stack.pop()
                 continue
             node_id, is_last = entry
+            if node_id in visited:
+                raise RuntimeError("cycle in trace topology")
+            visited.add(node_id)
             rec = spans_by_id[node_id]
             connector = "`-- " if is_last else "|-- "
             err_str = " [FAILED]" if rec["error"] else ""
@@ -68,5 +75,7 @@ def render_ascii_dag(trace_json_path: str) -> str:
                 stack.append((iter(with_last(children)),
                               prefix + ("    " if is_last else "|   ")))
 
+    if len(visited) != len(spans_by_id):
+        raise RuntimeError("cycle in trace topology: not all spans reachable from roots")
     lines.append("==================================")
     return "\n".join(lines)
